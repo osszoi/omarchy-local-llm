@@ -278,6 +278,7 @@ Panel {
             onDeleteAsked: root.askDelete()
             onLogAsked: root.openLog()
             onEditDone: root.focusKeys()
+            onLeaveAsked: root.close()
           }
           Views.Label {
             visible: !root.noEngine && root.page === "model" && !root.model && !!root.svc && root.svc.loaded

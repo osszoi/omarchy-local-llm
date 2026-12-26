@@ -18,7 +18,7 @@ os.environ.pop("HF_TOKEN_PATH", None)
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
-from backend import basalt, control, core, download, hf, magnitude, watch  # noqa: E402
+from backend import basalt, cli, control, core, download, hf, magnitude, watch  # noqa: E402
 
 core.notify = download.notify = watch.notify = lambda *a, **k: TOLD.append(a)
 TOLD = []
@@ -269,6 +269,13 @@ class Settings(unittest.TestCase):
         with open(f"{self.dir}/models/junk.basalt", "wb") as f:
             f.write(b"<html>" * 100)
         self.assertTrue(next(m for m in basalt.models() if "junk" in m["id"])["broken"])
+
+
+class Commands(unittest.TestCase):
+    def test_claude_gets_its_own_options(self):
+        with mock.patch.object(control, "claude", return_value=None) as opened:
+            cli.main(["claude", "-p", "say hi", "--model", "x"])
+        opened.assert_called_once_with(["-p", "say hi", "--model", "x"])
 
 
 class Notifications(unittest.TestCase):

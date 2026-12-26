@@ -31,6 +31,7 @@ Column {
   signal deleteAsked()
   signal logAsked()
   signal editDone()
+  signal leaveAsked()
 
   readonly property string modelId: model ? model.id : ""
   onModelIdChanged: { draft = {}; vramDraft = -1; connection = null; result = null }
@@ -70,7 +71,7 @@ Column {
     copiedTimer.restart()
   }
   function test() { if (live && live.phase === "ready") svc.act("test", ["test"], function (r) { root.result = r }) }
-  function claude() { if (live) svc.act("claude", ["open-claude"]) }
+  function claude() { if (live) svc.act("claude", ["open-claude"], leaveAsked) }
 
   Timer { id: copiedTimer; interval: 1600; onTriggered: root.copied = "" }
 

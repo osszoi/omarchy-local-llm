@@ -109,8 +109,7 @@ def parser():
             show=lambda r: print("\n".join(f"{k}: {v}" for k, v in r.items())))
     command("test", "measure the running model's speed", lambda a: control.speed_test(),
             show=lambda r: print(f"{r['speed']} tokens/s, first word after {r['first_word']} s"))
-    c = command("claude", "open Claude Code on the running model", lambda a: control.claude(a.args))
-    c.add_argument("args", nargs=argparse.REMAINDER)
+    command("claude", "open Claude Code on the running model, with any of its options", lambda a: control.claude(a.extra))
     command("open-claude", "the same, in a new terminal", lambda a: control.open_claude())
     command("log", "what the engine said", lambda a: {"text": control.log()}, show=lambda r: print(r["text"]))
     command("login", "save a Hugging Face token", lambda a: control.login(getpass.getpass("Token from huggingface.co/settings/tokens: ").strip()))
@@ -123,7 +122,11 @@ def parser():
 
 
 def main(argv):
+    extra = []
+    if argv[:1] == ["claude"]:
+        argv, extra = argv[:1], argv[1:]
     args = parser().parse_args(argv)
+    args.extra = extra
     try:
         result = args.fn(args)
     except Problem as e:

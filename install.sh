@@ -12,5 +12,10 @@ command -v nvidia-smi >/dev/null || echo "no nvidia-smi here, graphics memory wo
 mkdir -p "$HOME/.config/omarchy/plugins" "$HOME/.local/bin"
 ln -sfn "$ROOT" "$HOME/.config/omarchy/plugins/$ID"
 ln -sfn "$ROOT/bin/local-llm" "$HOME/.local/bin/local-llm"
-omarchy plugin enable "$ID" --section right
+omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+# the shell needs a moment to notice the new folder
+for _ in 1 2 3 4 5; do
+  sleep 1
+  omarchy plugin enable "$ID" --section right 2>/dev/null && break
+done
 echo "done. if the bar doesn't show it run: omarchy restart shell"

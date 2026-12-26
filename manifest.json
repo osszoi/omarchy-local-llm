@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "eduardo.local-llm",
+  "name": "Local LLM",
+  "version": "1.0.0",
+  "author": "Eduardo Lorenzo",
+  "license": "MIT",
+  "description": "Find, download, configure, run and delete local AI models on Basalt or Magnitude.",
+  "kinds": ["bar-widget", "service"],
+  "entryPoints": { "barWidget": "BarWidget.qml", "service": "Service.qml" },
+  "barWidget": {
+    "displayName": "Local LLM",
+    "description": "Live speed of the running model, and a panel to manage all of them.",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": { "showWhenIdle": true },
+    "schema": [
+      { "key": "showWhenIdle", "type": "boolean", "label": "Show the icon when nothing is running", "defaultValue": true }
+    ]
+  }
+}

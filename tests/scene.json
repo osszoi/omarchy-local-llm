@@ -1,0 +1,36 @@
+{
+  "engines": { "basalt": { "installed": true, "port": 10200 }, "magnitude": { "installed": true, "port": 10100 } },
+  "models": [
+    { "id": "/home/me/basalt/models/Qwen4-35B-A3B-NVFP4-IQ4_NL.basalt", "engine": "basalt", "name": "Qwen4 35B A3B Instruct", "variant": "NVFP4-IQ4_NL", "size": 36064137479,
+      "context": 524288, "max_context": 1048576, "vision": true, "broken": false, "files": ["/home/me/basalt/models/Qwen4-35B-A3B-NVFP4-IQ4_NL.basalt"], "deletable": true,
+      "caps": { "ram": true, "ssd": true, "kv": ["int8", "nvfp4", "fp16"] }, "tested": 0, "state": "ready",
+      "settings": { "alias": "qwen4", "context": 524288, "store": "ssd", "kv": "int8", "effort": "high", "vision": true, "extra": "top-k = 20" } },
+    { "id": "hf:someone/Qwen4-35B-A3B-GGUF/Q4_K_P.gguf", "engine": "magnitude", "name": "Qwen4 35B A3B", "variant": "Q4_K_P", "size": 44865336192, "context": 262144,
+      "max_context": 1048576, "vision": true, "broken": false, "files": [], "deletable": true, "estimate": 50, "caps": { "drafter": true }, "tested": 0, "state": "stopped",
+      "settings": { "context": 0, "drafter": true } },
+    { "id": "local:muse", "engine": "magnitude", "name": "Muse Glimmer 1.5 30B <img src=x>", "variant": "IQ3_S", "size": 9800000000, "context": 65536,
+      "max_context": 131072, "vision": false, "broken": false, "files": [], "deletable": true, "estimate": 0, "caps": { "drafter": false }, "tested": 61.4, "state": "stopped",
+      "settings": { "context": 65536, "drafter": true } }
+  ],
+  "running": { "id": "/home/me/basalt/models/Qwen4-35B-A3B-NVFP4-IQ4_NL.basalt", "engine": "basalt", "name": "Qwen4 35B A3B Instruct", "variant": "", "context": 524288, "vision": true,
+    "phase": "ready", "percent": 0, "stage": "", "busy": true, "speed": 66.2, "last": 55.7, "vram": 6792, "ram": 21700, "seconds": 40 },
+  "loading": { "id": "/home/me/basalt/models/Qwen4-35B-A3B-NVFP4-IQ4_NL.basalt", "engine": "basalt", "name": "Qwen4 35B A3B Instruct", "variant": "", "context": 524288, "vision": true,
+    "phase": "loading", "percent": 45, "stage": "", "busy": false, "speed": 0, "last": 0, "vram": 3000, "ram": 9000, "seconds": 9 },
+  "downloads": [ { "key": "abc", "engine": "basalt", "name": "Gemma 4", "variant": "12B-it-F8", "size": 14386134288, "done": 9200000000, "percent": 64, "bps": 92000000, "status": "downloading", "error": "" } ],
+  "gpu": { "name": "GPU", "total": 16303, "used": 12700, "free": 3200 },
+  "ram": { "total": 64200, "used": 40100, "free": 24100 },
+  "settings": { "vram_reserve_mib": 3072, "ram_reserve_mib": 6144, "idle_minutes": 60, "auto_free": false, "autostart": false, "notify": true },
+  "replies": {
+    "connection": { "openai": "http://127.0.0.1:10200/v1", "anthropic": "http://127.0.0.1:10200", "model": "qwen4", "key": "local", "context": 524288, "images": true },
+    "test": { "speed": 55.7, "first_word": 0.7, "tokens": 300 },
+    "search": { "link": false, "results": [
+      { "repo": "someone/Qwen4-35B-A3B-GGUF", "author": "someone", "name": "Qwen4 35B A3B", "engine": "magnitude", "downloads": 310975, "likes": 400, "gated": false, "updated": "2026-12-01", "arch": "qwen4exp" },
+      { "repo": "other/Qwen4-Basalt", "author": "other", "name": "Qwen4 35B A3B Instruct with a very long name that has to be cut somewhere", "engine": "basalt", "downloads": 702, "likes": 12, "gated": false, "updated": "2026-12-20", "arch": "" } ] },
+    "versions": { "repo": "someone/Some-Model", "rev": "c0ffee", "name": "Some Model", "author": "someone", "gated": true, "downloads": 310975, "likes": 412, "updated": "2026-12-01",
+      "url": "https://huggingface.co/someone/Some-Model", "pick": "Some-Q4.basalt", "asked": false, "note": "", "versions": [
+        { "engine": "basalt", "file": "Some-Q4.basalt", "label": "Q4", "size": 21000000000, "tps": 0, "context": 0, "fit": "fits" },
+        { "engine": "magnitude", "file": "hf:someone/Qwen4-35B-A3B-GGUF/Q4_K_P.gguf", "label": "Q4_K_P", "size": 44865336192, "tps": 50, "context": 0, "fit": "fits" },
+        { "engine": "magnitude", "file": "hf:x/q6.gguf", "label": "Q6_K_P", "size": 54000000000, "tps": 0, "context": 0, "fit": "tight" },
+        { "engine": "magnitude", "file": "hf:x/q8.gguf", "label": "Q8_K_P", "size": 164000000000, "tps": 0, "context": 0, "fit": "big" } ] }
+  }
+}

@@ -63,7 +63,7 @@ ShellRoot {
 
     readonly property var steps: [
       ["running", function () { panel.open() }],
-      ["connection", function () { win.pane().copyAll(); win.pane().test() }],
+      ["connection", function () { win.pane().claude(); if (panel.opened) throw "it stays over the new terminal"; panel.open(); win.pane().copyAll(); win.pane().test() }],
       ["changed", function () { win.pane().set("store", "ram"); win.pane().vramDraft = 1536 }],
       ["saved", function () { win.pane().save() }],
       ["more", function () { panel.pick(svc.models[0].id); win.pane().more = true }],

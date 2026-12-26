@@ -13,8 +13,11 @@ from .core import (CONFIG_DIR, MIB, STATE_DIR, UNIT_BASALT, Problem, first, http
                    save_config, unit_active, unit_log, unit_start, unit_stop, write_json)
 
 RESIDENT = 65536
-KV_ALL = ["int8", "nvfp4", "fp16"]
-NO_CAPS = {"ram": False, "ssd": False, "kv": []}
+KV_SHOWN = ["nvfp4", "int8", "fp8", "fp16"]
+PLANNED = ("kv", "max-context", "kv-resident", "kv-disk", "vram-reserve-mib", "ram-reserve-mib", "spec", "drafter", "ple-io")
+STEPS = [1 << 20, 786432, 524288, 262144, 131072, 65536, 32768, 16384, 8192]
+# models whose context nobody picked, so it follows what fits on the day
+AUTO = os.path.join(STATE_DIR, "auto-context.json")
 # the panel's own controls, the rest of an entry shows up under "other options"
 OWN = {"model", "alias", "gpu", "max-context", "kv", "kv-resident", "kv-disk", "vision", "reasoning-effort",
        "vram-reserve-mib", "ram-reserve-mib", "idle-unload"}
@@ -95,21 +98,79 @@ def meta(path):
     st = os.stat(path)
     file, key = os.path.join(STATE_DIR, "headers.json"), f"{path}|{st.st_size}|{int(st.st_mtime)}"
     cache = read_json(file, {})
-    if key not in cache:
+    if "kv" not in cache.get(key, {}):
         try:
-            cache[key] = read_meta(path)
+            formats = (plan({"model": path}) or {}).get("kv") or {}
+            cache[key] = {**read_meta(path), "kv": formats.get("supported") or [], "kv_default": formats.get("default") or ""}
         except (Problem, OSError, ValueError, struct.error):
-            return {"name": "", "arch": "", "context": 0, "vision": False, "moe": False, "broken": True}
+            return {"name": "", "arch": "", "context": 0, "vision": False, "moe": False, "kv": [], "kv_default": "", "broken": True}
         write_json(file, {k: v for k, v in cache.items() if os.path.exists(k.split("|")[0])})
     return cache[key]
 
 
 def caps(info, name):
-    if info["arch"] == "qwen4exp" or re.search(r"flash.?next", name, re.I):
-        return {"ram": True, "ssd": True, "kv": KV_ALL}
-    if re.search(r"qwen3\.8.?27b", name, re.I):
-        return {"ram": True, "ssd": False, "kv": KV_ALL}
-    return NO_CAPS
+    ssd = info["arch"] == "qwen4exp" or bool(re.search(r"flash.?next", name, re.I))
+    return {"ram": ssd or bool(re.search(r"qwen3\.8.?27b", name, re.I)), "ssd": ssd, "kv": [k for k in KV_SHOWN if k in info["kv"]]}
+
+
+# --- what fits
+
+
+def plan(entry):
+    """basalt's own dry run, it loads nothing. None when it can't tell"""
+    card = entry.get("gpu", 0)
+    if not isinstance(card, int):
+        return None
+    cmd = [paths()["binary"], "--model", entry["model"], "--gpu", str(card), "--gpu-plan"]
+    for key in PLANNED:
+        if key in entry:
+            cmd += [f"--{key}", str(entry[key])]
+    try:
+        got = json.loads(run(cmd, timeout=20, env={**os.environ, **env()}).stdout)
+    except (Problem, ValueError):
+        return None
+    return got if isinstance(got, dict) else None
+
+
+def most_context(memory):
+    top = ((memory.get("largest_context") or {}).get(memory.get("kv")) or {}).get("starts") or 0
+    return next((n for n in STEPS if n <= top), 0)
+
+
+def default_context(info):
+    return min(131072, info["context"] or 131072)
+
+
+def make_it_fit(entry):
+    path = entry["model"]
+    picked = path not in read_json(AUTO, [])
+    if not picked:
+        entry["max-context"] = default_context(meta(path))
+    memory = (plan(entry) or {}).get("memory") or {}
+    if memory.get("verdict") != "no":
+        return
+    most = most_context(memory)
+    if most and not picked:
+        entry["max-context"] = most
+        return
+    if most:
+        raise Problem(f"Not enough graphics memory to remember {entry['max-context'] // 1024}K right now. "
+                      f"Up to {most // 1024}K fits, or close games and other programs first.")
+    card = (memory.get("cards") or [{}])[0]
+    used, reserve = card.get("used") or 0, card.get("reserve") or 0
+    short = used + reserve - (card.get("free") or 0)
+    if used + reserve > (card.get("total") or 0) > 0:
+        raise Problem(f"Too big for this graphics card: it needs {used / 1024 ** 3:.0f} GB and {reserve / 1024 ** 3:.1f} GB are kept free.")
+    if short > 0:
+        raise Problem(f"Not enough graphics memory right now, about {short / 1024 ** 3:.1f} GB more is needed. "
+                      "Close games and other programs, or lower “Keep free for games and apps”.")
+    raise Problem(f"Basalt can't start it: {hf.shorten(memory.get('why'), 300)}")
+
+
+def set_auto(path, on):
+    with lock("auto-context"):
+        rest = [p for p in read_json(AUTO, []) if p != path]
+        write_json(AUTO, rest + [path] if on else rest)
 
 
 # --- the config file basalt itself reads
@@ -148,9 +209,9 @@ def new_entry(path, data):
     info, name = meta(path), os.path.basename(path)
     can = caps(info, name)
     entry = {"model": path, "alias": slug(name.removesuffix(".basalt").removesuffix("-01"), {e.get("alias") for e in data["models"]}),
-             "gpu": 0, "max-context": min(131072, info["context"] or 131072), **shared(load_config())}
-    if can["kv"]:
-        entry["kv"] = can["kv"][0]
+             "gpu": 0, "max-context": default_context(info), **shared(load_config())}
+    if "int8" in can["kv"]:
+        entry["kv"] = "int8"
     if info["vision"]:
         entry["vision"] = "dynamic"
     return entry
@@ -191,7 +252,7 @@ def models():
             "caps": caps(info, os.path.basename(path)),
             "settings": {
                 "alias": entry.get("alias") or stem, "context": int(entry.get("max-context") or 8192), "store": store_of(entry),
-                "kv": entry.get("kv", ""), "effort": entry.get("reasoning-effort", ""),
+                "kv": entry.get("kv") or info["kv_default"], "effort": entry.get("reasoning-effort", ""),
                 "vision": entry.get("vision", "off") != "off",
                 "extra": "\n".join(f"{k} = {json.dumps(v)}" for k, v in entry.items() if k not in OWN),
             },
@@ -247,13 +308,14 @@ def kv_folder():
 def save(path, changes):
     need()
     with lock("basalt"):
-        data = read_config()
+        data, automatic = read_config(), False
         entry = entry_for(data, path)
         if entry is None:
             if path not in files_on_disk():
                 raise Problem("That model is not on this PC any more")
             entry = new_entry(path, data)
             data["models"].append(entry)
+            automatic = True
         can = caps(meta(path), os.path.basename(path))
         if "alias" in changes:
             alias = changes["alias"].strip()
@@ -295,6 +357,8 @@ def save(path, changes):
             entry.update(extra)
         check(data)
         write_json(paths()["config"], data)
+    if automatic or "context" in changes:
+        set_auto(path, "context" not in changes)
 
 
 def save_shared():
@@ -329,7 +393,11 @@ def start(path):
         raise Problem("Basalt is already running outside this panel. Close that one first.")
     with lock("basalt"):
         data = read_config()
-        entry = entry_for(data, path) or new_entry(path, data)
+        entry = entry_for(data, path)
+        if not entry:
+            entry = new_entry(path, data)
+            set_auto(path, True)
+        make_it_fit(entry)
         # the first one is what basalt loads on its own, also for a plain `basalt serve --config`
         data["models"] = [entry] + [e for e in data["models"] if e is not entry and os.path.exists(str(e.get("model")))]
         check(data)
@@ -379,7 +447,15 @@ def live():
     return h, float(st.get("tokens_per_s") or 0), float(last or 0)
 
 
+def refused():
+    """basalt stays up when a model doesn't load, only the log tells"""
+    said = re.findall(r"error: .* did not load: (.+)", unit_log(UNIT_BASALT))
+    return hf.shorten(said[-1], 300) if said else ""
+
+
 def why_it_failed():
+    if refused():
+        return refused()
     log = unit_log(UNIT_BASALT)
     bad = [line for line in log.splitlines() if re.search(r"error|fail|refus|cannot|not enough|out of memory", line, re.I)]
     return hf.shorten((bad or log.splitlines() or ["It stopped without saying why"])[-1], 300)
@@ -399,4 +475,5 @@ def delete(path):
                 os.unlink(file)
         data["models"] = [e for e in data["models"] if e.get("model") != path]
         write_json(paths()["config"], data)
+    set_auto(path, False)
     return freed

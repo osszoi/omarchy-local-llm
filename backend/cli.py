@@ -31,7 +31,7 @@ def show_search(r):
 
 
 def show_versions(r):
-    words = {"fits": "fits", "tight": "slow", "big": "too big", "no": "not supported"}
+    words = {"fits": "fits", "tight": "tight", "big": "too big", "no": "not supported"}
     for v in r["versions"]:
         print(f"{v['label']:16} {gb(v['size']):>9}  {words[v['fit']]:14} {v['file']}")
 

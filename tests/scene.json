@@ -3,7 +3,7 @@
   "models": [
     { "id": "/home/me/basalt/models/Qwen4-35B-A3B-NVFP4-IQ4_NL.basalt", "engine": "basalt", "name": "Qwen4 35B A3B Instruct", "variant": "NVFP4-IQ4_NL", "size": 36064137479,
       "context": 524288, "max_context": 1048576, "vision": true, "broken": false, "files": ["/home/me/basalt/models/Qwen4-35B-A3B-NVFP4-IQ4_NL.basalt"], "deletable": true,
-      "caps": { "ram": true, "ssd": true, "kv": ["int8", "nvfp4", "fp16"] }, "tested": 0, "state": "ready",
+      "caps": { "ram": true, "ssd": true, "kv": ["nvfp4", "int8", "fp16"] }, "tested": 0, "state": "ready",
       "settings": { "alias": "qwen4", "context": 524288, "store": "ssd", "kv": "int8", "effort": "high", "vision": true, "extra": "top-k = 20" } },
     { "id": "hf:someone/Qwen4-35B-A3B-GGUF/Q4_K_P.gguf", "engine": "magnitude", "name": "Qwen4 35B A3B", "variant": "Q4_K_P", "size": 44865336192, "context": 262144,
       "max_context": 1048576, "vision": true, "broken": false, "files": [], "deletable": true, "estimate": 50, "caps": { "drafter": true }, "tested": 0, "state": "stopped",

@@ -71,7 +71,7 @@ Column {
     copiedTimer.restart()
   }
   function test() { if (live && live.phase === "ready") svc.act("test", ["test"], function (r) { root.result = r }) }
-  function claude() { if (live) svc.act("claude", ["open-claude"], leaveAsked) }
+  function claude() { if (live) svc.act("claude", ["open-claude"], function () { root.leaveAsked() }) }
 
   Timer { id: copiedTimer; interval: 1600; onTriggered: root.copied = "" }
 
@@ -310,7 +310,7 @@ Column {
       focusable: false
       enabled: root.now.store !== "ssd"
       opacity: enabled ? 1 : 0.5
-      options: ["nvfp4", "int8", "fp16"].map(k => ({ value: k, label: root.texts.t("kv." + k) }))
+      options: (root.isBasalt ? root.model.caps.kv : []).map(k => ({ value: k, label: root.texts.t("kv." + k) }))
       value: root.now.store === "ssd" ? "int8" : root.now.kv || "int8"
       onChanged: v => root.set("kv", v)
     }

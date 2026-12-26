@@ -69,7 +69,7 @@ Item {
     job.running = true
   }
 
-  function run(id) { act("run", ["run", id]) }
+  function run(id) { tell("dismiss"); act("run", ["run", id]) }
   function stop() { act("stop", ["stop"]) }
   function copy(text) { Quickshell.execDetached(["wl-copy", "--", text]) }
   function openPage(url) { Quickshell.execDetached(["xdg-open", url]) }

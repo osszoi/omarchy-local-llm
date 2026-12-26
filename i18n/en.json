@@ -90,6 +90,7 @@
   "kv.ssd": "Fixed to normal while chats are kept on the SSD",
   "kv.nvfp4": "Compact",
   "kv.int8": "Normal",
+  "kv.fp8": "Normal (FP8)",
   "kv.fp16": "Full",
   "drafter.title": "Speed-up helper",
   "drafter.help": "A small model that guesses ahead. Same answers, faster.",

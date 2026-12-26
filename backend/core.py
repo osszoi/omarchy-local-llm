@@ -133,7 +133,7 @@ def unit_stop(unit):
 
 
 def unit_log(unit, lines=40):
-    out = run(["journalctl", "--user", "-u", unit, "-n", str(lines), "--no-pager", "-o", "cat"]).stdout
+    out = run(["journalctl", "--user", "-u", unit, "-I", "-n", str(lines), "--no-pager", "-o", "cat"]).stdout
     return re.sub(r"\x1b\[[0-9;]*m", "", out).strip()
 
 

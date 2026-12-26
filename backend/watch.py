@@ -118,8 +118,13 @@ class Watcher:
             out.update(phase="ready", busy=health["busy"], speed=round(now, 1), last=round(last, 1))
         elif health.get("error") or health.get("status") == "error":
             out.update(phase="failed", stage=hf.shorten(health.get("error") or "Basalt could not load it", 300))
+        elif want["ready"]:
+            out["phase"] = "sleeping"
+        elif basalt.ours() and basalt.refused():
+            out.update(phase="failed", stage=basalt.refused())
+            basalt.stop()
         else:
-            out["phase"] = "sleeping" if want["ready"] else "loading"
+            out["phase"] = "loading"
 
     def magnitude_state(self, out, m, want):
         if m["state"] in ("ready", "loading"):

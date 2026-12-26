@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 
 from . import basalt, download, hf, magnitude
-from .core import (CLI, HOME, MIB, STATE_DIR, UNIT_BASALT, UNIT_MAGNITUDE, Problem, disk_free, engine_use, gpu, gpu_by_pid, load_config, lock,
+from .core import (CLI, HOME, MIB, STATE_DIR, UNIT_BASALT, UNIT_MAGNITUDE, Problem, disk_free, engine_use, gpu, gpu_by_pid, http_json, load_config, lock,
                    ram, read_json, save_config, unit_log, write_json)
 
 ENGINES = {"basalt": basalt, "magnitude": magnitude}
@@ -140,6 +140,9 @@ def speed_test():
     body = {"model": c["model"], "stream": True, "stream_options": {"include_usage": True}, "max_tokens": 300,
             "messages": [{"role": "user", "content": PROMPT}]}
     req = urllib.request.Request(c["openai"] + "/chat/completions", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    warm = {"model": c["model"], "max_tokens": 1, "messages": [{"role": "user", "content": "Hi"}]}
+    # it may be asleep or still loading, that's not its speed
+    http_json(c["openai"] + "/chat/completions", warm, timeout=300)
     began, first_at, count, usage, timing = time.monotonic(), 0, 0, {}, {}
     try:
         with urllib.request.urlopen(req, timeout=300) as r:

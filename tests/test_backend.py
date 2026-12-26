@@ -187,13 +187,57 @@ class Settings(unittest.TestCase):
         os.makedirs(f"{self.dir}/bin")
         os.makedirs(f"{self.dir}/models")
         with open(f"{self.dir}/bin/basalt", "w") as f:
-            f.write('#!/bin/sh\ngrep -q bad-option "$3" && echo \'{"errors":[{"path":"models[0]","message":"unknown"}]}\' || echo \'{"errors":[]}\'\n')
+            f.write('#!/bin/sh\ncase "$*" in *--gpu-plan*) exec cat "$(dirname "$0")/plan.json";; esac\ngrep -q bad-option "$3" && echo \'{"errors":[{"path":"models[0]","message":"unknown"}]}\' || echo \'{"errors":[]}\'\n')
         os.chmod(f"{self.dir}/bin/basalt", 0o755)
+        self.planned()
         self.qwen, self.muse = f"{self.dir}/models/Q.basalt", f"{self.dir}/models/Muse-Glimmer-FP4-01.basalt"
         pack(self.qwen)
         pack(self.muse, arch="museglimmer", context=65536, vision=False, moe=0)
         pack(self.muse.replace("-01", "-02"))
         core.write_json(core.CONFIG_FILE, {"basalt": basalt.detect(self.dir)})
+
+    def planned(self, verdict="fits", starts=0, used=11, free=14, total=16):
+        gib = 1024 ** 3
+        core.write_json(f"{self.dir}/bin/plan.json", {"kv": {"supported": ["fp16", "int8", "nvfp4", "k8v5"], "default": "fp16"}, "memory": {
+            "kv": "int8", "verdict": verdict, "why": "no room", "largest_context": {"int8": {"starts": starts}},
+            "cards": [{"used": used * gib, "reserve": 3 * gib, "free": free * gib, "total": total * gib}]}})
+
+    def start(self, path):
+        with mock.patch.multiple(basalt, health=lambda: None, unit_start=mock.DEFAULT, unit_stop=mock.DEFAULT) as did:
+            basalt.start(path)
+        did["unit_start"].assert_called_once()
+
+    def test_formats_come_from_basalt(self):
+        self.assertEqual(basalt.models()[0]["caps"]["kv"], ["nvfp4", "int8", "fp16"])
+
+    def test_a_new_model_remembers_what_fits(self):
+        basalt.save(self.qwen, {})
+        self.planned("no", starts=46080)
+        self.start(self.qwen)
+        self.assertEqual(self.entry(self.qwen)["max-context"], 32768)
+        self.planned("ram")
+        self.start(self.qwen)
+        self.assertEqual(self.entry(self.qwen)["max-context"], 131072)
+
+    def test_a_picked_context_is_never_changed(self):
+        basalt.save(self.qwen, {"context": 524288})
+        self.planned("no", starts=300000)
+        with self.assertRaisesRegex(core.Problem, "remember 512K right now. Up to 256K fits"):
+            self.start(self.qwen)
+        self.assertEqual(self.entry(self.qwen)["max-context"], 524288)
+
+    def test_no_room_is_said_in_plain_words(self):
+        self.planned("no", used=11, free=10)
+        with self.assertRaisesRegex(core.Problem, "about 4.0 GB more"):
+            self.start(self.muse)
+        self.planned("no", used=15, free=10)
+        with self.assertRaisesRegex(core.Problem, "Too big for this graphics card"):
+            self.start(self.muse)
+
+    def test_starts_without_a_plan(self):
+        os.unlink(f"{self.dir}/bin/plan.json")
+        self.start(self.muse)
+        self.assertEqual(self.entry(self.muse)["max-context"], 65536)
 
     def entry(self, path):
         return basalt.entry_for(basalt.read_config(), path)
@@ -337,6 +381,13 @@ class Watching(unittest.TestCase):
             self.assertEqual(got["phase"], "loading")
             m["state"] = "stopped"
             self.assertIsNone(self.w.running({"id": "x", "engine": "magnitude", "name": "M", "since": now - 60, "ready": False}, [m]))
+
+    def test_a_refused_load_is_told(self):
+        out, log = {"phase": "loading"}, "[server] error: qwen did not load: no room"
+        with mock.patch.multiple(basalt, ours=lambda: True, unit_log=lambda unit: log, stop=mock.DEFAULT) as did:
+            self.w.basalt_state(out, {"loaded": False, "busy": False}, 0, 0, {"ready": False, "since": 0})
+        self.assertEqual(out, {"phase": "failed", "stage": "no room"})
+        did["stop"].assert_called_once()
 
     def test_unloaded_on_its_own_is_asleep_not_crashed(self):
         out = {"phase": "loading"}

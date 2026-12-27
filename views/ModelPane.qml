@@ -29,6 +29,7 @@ Column {
   property var result: null
 
   signal deleteAsked()
+  readonly property bool leaving: !!model && !!svc && svc.doing["delete " + model.id] === true
   signal logAsked()
   signal editDone()
   signal leaveAsked()
@@ -119,7 +120,7 @@ Column {
       anchors.right: parent.right
       spacing: Style.space(10)
       Button {
-        enabled: !!root.model && !root.model.broken && !(root.svc.doing.run || root.svc.doing.stop)
+        enabled: !!root.model && !root.model.broken && !root.leaving && !(root.svc.doing.run || root.svc.doing.stop)
         bordered: true
         iconText: root.live ? "\u{F04DB}" : "\u{F040A}"
         text: root.svc && root.svc.doing.run ? root.texts.t("model.starting")
@@ -132,7 +133,8 @@ Column {
         visible: !!root.model && root.model.deletable
         foreground: Commons.Color.urgent
         iconText: "\u{F0A7A}"
-        text: root.texts.t("model.delete")
+        enabled: !root.leaving
+        text: root.texts.t(root.leaving ? "model.deleting" : "model.delete")
         onClicked: root.deleteAsked()
       }
     }

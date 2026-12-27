@@ -7,7 +7,7 @@ import sqlite3
 import time
 
 from . import hf
-from .core import HOME, MIB, STATE_DIR, UNIT_MAGNITUDE, Problem, http_json, load_config, read_json, run, unit_active, unit_start, unit_stop, write_json
+from .core import HOME, MIB, STATE_DIR, UNIT_MAGNITUDE, Problem, http_json, load_config, lock, read_json, run, unit_active, unit_start, unit_stop, write_json
 
 DATA = os.environ.get("MAGNITUDE_HOME") or f"{HOME}/.magnitude"
 CACHE = os.path.join(STATE_DIR, "magnitude-models.json")
@@ -59,6 +59,12 @@ def ensure_up():
     need()
     if up():
         return
+    with lock("magnitude"):
+        if not up():
+            wake()
+
+
+def wake():
     file = f"{DATA}/config.json"
     conf = read_json(file, None)
     if conf is not None:
@@ -196,19 +202,26 @@ def cancel(model):
     call("models", "cancel", model)
 
 
-def own_files(model):
+def own_files(size):
     """a model found in one of the person's own folders: the files that add up to exactly its size"""
-    size = next((m["size"] for m in models() if m["id"] == model), 0)
     folders = [p["path"] for loc in call("models", "folders", "list")["locations"] if loc["kind"] == "Folder" for p in loc["paths"]]
-    groups = {}
+    groups, eyes = {}, {}
     for folder in folders:
         for root, _, names in os.walk(folder):
-            for name in names:
-                if name.lower().endswith(".gguf") and not name.lower().startswith("mmproj"):
-                    path = os.path.join(root, name)
-                    groups.setdefault(re.sub(r"-\d{5}-of-\d{5}\.gguf$", "", path), []).append(path)
-    hits = [files for files in groups.values() if sum(map(os.path.getsize, files)) == size]
-    return sorted(hits[0]) if size and len(hits) == 1 else []
+            for path in (os.path.join(root, n) for n in names if n.lower().endswith(".gguf")):
+                if "mmproj" in os.path.basename(path).lower():
+                    eyes.setdefault(root, set()).add(path)
+                else:
+                    groups.setdefault(re.sub(r"-\d{5}-of-\d{5}\.gguf$", "", path), set()).add(path)
+    hits = []
+    for files in groups.values():
+        root = os.path.dirname(next(iter(files)))
+        alone = sum(os.path.dirname(name) == root for name in groups) == 1
+        for extra in (set(), *({eye} for eye in eyes.get(root, ()))):
+            if sum(map(os.path.getsize, files | extra)) == size:
+                # the part that sees images stays when another model in there may use it
+                hits.append(sorted(files | extra if alone else files))
+    return hits[0] if size and len(hits) == 1 else []
 
 
 def delete(model):
@@ -216,15 +229,16 @@ def delete(model):
     m = next((x for x in models() if x["id"] == model), None)
     if not m:
         raise Problem("That model is not on this PC any more")
-    if model.startswith("local:"):
-        files = own_files(model)
-        if not files:
-            raise Problem("Magnitude found this one in another program's folder. Delete it from there.")
-        for file in files:
-            os.unlink(file)
+    if not model.startswith("local:"):
+        call("models", "rm", model, timeout=120)
         return m["size"]
-    call("models", "rm", model)
-    return m["size"]
+    files = own_files(m["size"])
+    if not files:
+        raise Problem(f"{m['name']} was not deleted: it's in a folder of yours and it's not clear which files are its own. Delete them by hand.")
+    freed = sum(map(os.path.getsize, files))
+    for file in files:
+        os.unlink(file)
+    return freed
 
 
 def last_speed(model):

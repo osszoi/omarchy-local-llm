@@ -19,6 +19,8 @@ Panel {
   // model, find, general or log
   property string page: "model"
   property string problem: ""
+  // went wrong while closed, said on the next open
+  property string missed: ""
   property string log: ""
   readonly property var model: svc ? Model.byId(svc.models, selected) : null
   readonly property bool noEngine: !!svc && svc.loaded && !svc.engines.basalt.installed && !svc.engines.magnitude.installed
@@ -27,7 +29,8 @@ Panel {
   onOpenedChanged: {
     if (svc) svc.panelOpen = opened
     if (!opened) { asking = null; return }
-    problem = ""
+    problem = missed
+    missed = ""
     if (svc && svc.running) { selected = svc.running.id; page = "model" }
     Qt.callLater(root.focusKeys)
   }
@@ -41,15 +44,15 @@ Panel {
   function openLog() { page = "log"; svc.act("log", ["log"], function (r) { root.log = r.text }) }
 
   function askDelete() {
-    if (!model || !model.deletable) return
+    if (!model || !model.deletable || svc.doing["delete " + model.id]) return
     var where = model.files.length ? model.files.join("\n") : model.id
     asking = {
       text: strings.t("delete.confirm").arg(model.name + (model.variant ? " " + model.variant : "")).arg(Commons.I18n.formatNumber(Model.gigabytes(model.size))).arg(where),
-      yes: strings.t("model.delete"), args: ["delete", "--yes", "--", model.id]
+      yes: strings.t("model.delete"), job: "delete " + model.id, args: ["delete", "--yes", "--", model.id]
     }
   }
   function askCancel(d) {
-    asking = { text: strings.t("cancel.confirm").arg(Commons.I18n.formatNumber(Model.gigabytes(d.done))), yes: strings.t("model.delete"), args: ["download", "cancel", d.key] }
+    asking = { text: strings.t("cancel.confirm").arg(Commons.I18n.formatNumber(Model.gigabytes(d.done))), yes: strings.t("model.delete"), job: "cancel " + d.key, args: ["download", "cancel", d.key] }
   }
 
   function goBack() {
@@ -60,7 +63,7 @@ Panel {
 
   Connections {
     target: root.svc
-    function onProblem(text) { if (root.opened) root.problem = text }
+    function onProblem(text) { if (root.opened) root.problem = text; else root.missed = text }
     function onModelsChanged() { root.selected = Model.keepSelection(root.svc.models, root.selected, root.svc.running) }
   }
 
@@ -149,6 +152,7 @@ Panel {
                 width: listColumn.width
                 model: modelData
                 texts: strings
+                leaving: root.svc.doing["delete " + modelData.id] === true
                 selected: root.page === "model" && root.selected === modelData.id
                 onPicked: root.pick(modelData.id)
               }
@@ -360,7 +364,7 @@ Panel {
         confirmText: root.asking ? root.asking.yes : ""
         onOpenedChanged: { selectedIndex = 0; if (opened) answer.forceActiveFocus(); else root.focusKeys() }
         onCanceled: root.asking = null
-        onConfirmed: { var a = root.asking.args; root.asking = null; root.svc.act("delete", a) }
+        onConfirmed: { var a = root.asking; root.asking = null; root.svc.act(a.job, a.args) }
         Item { id: answer; Keys.onPressed: event => { event.accepted = confirm.handleKey(event) } }
       }
     }

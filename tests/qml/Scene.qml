@@ -27,9 +27,12 @@ ShellRoot {
     property var doing: ({})
     property bool panelOpen: false
     property var calls: []
+    property var names: []
     signal problem(string text)
     function act(name, args, done, failedWith) {
       calls.push(args)
+      names.push(name)
+      if (name.indexOf("delete ") === 0) { var d = Object.assign({}, doing); d[name] = true; doing = d; return }
       var reply = scene.data_.replies[args[0]]
       if (reply && reply.error) { if (failedWith) failedWith(reply.error); else problem(reply.error) }
       else if (done) done(reply === undefined ? null : reply)
@@ -69,7 +72,15 @@ ShellRoot {
       ["more", function () { panel.pick(svc.models[0].id); win.pane().more = true }],
       ["bottom", function () { var f = win.kind(stage, i => i.contentY !== undefined && i.contentHeight > i.height, []); for (var i = 0; i < f.length; i++) f[i].contentY = f[i].contentHeight - f[i].height }],
       ["delete", function () { panel.askDelete() }],
-      ["stopped", function () { panel.asking = null; win.pane().more = false; panel.pick(svc.models[1].id) }],
+      ["deleting", function () {
+        var yes = win.kind(stage, i => i.confirmed !== undefined && i.canceled !== undefined, [])[0]
+        yes.confirmed(); panel.pick(svc.models[1].id); panel.askDelete(); yes.confirmed()
+        panel.askDelete()
+        if (panel.asking) throw "it asks again while deleting"
+        panel.close(); svc.problem("it did not work"); panel.open()
+        if (panel.problem !== "it did not work") throw "an error is lost when the panel is closed"
+      }],
+      ["stopped", function () { panel.problem = ""; svc.doing = {}; win.pane().more = false; panel.pick(svc.models[1].id) }],
       ["results", function () { panel.page = "find"; win.finder().look("qwen <b>x</b>") }],
       ["versions", function () { win.finder().open("someone/Some-Model") }],
       ["download", function () { win.finder().download() }],
@@ -85,7 +96,7 @@ ShellRoot {
       interval: 260
       running: true
       onTriggered: {
-        if (win.at >= win.steps.length) { console.log("CALLS " + JSON.stringify(svc.calls)); Qt.quit(); return }
+        if (win.at >= win.steps.length) { console.log("CALLS " + JSON.stringify(svc.calls)); console.log("NAMES " + JSON.stringify(svc.names)); Qt.quit(); return }
         try { win.steps[win.at][1]() } catch (e) { console.log("BROKEN " + win.steps[win.at][0] + " " + e) }
         shot.start()
       }

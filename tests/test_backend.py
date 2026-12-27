@@ -315,6 +315,49 @@ class Settings(unittest.TestCase):
         self.assertTrue(next(m for m in basalt.models() if "junk" in m["id"])["broken"])
 
 
+class OwnFolder(unittest.TestCase):
+    """magnitude tells only the size of a model it found in a folder"""
+
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.dir)
+        for name, size in {"Big-00001-of-00002.gguf": 500, "Big-00002-of-00002.gguf": 300, "mmproj-Big.gguf": 70, "small/Small.gguf": 90}.items():
+            os.makedirs(os.path.dirname(f"{self.dir}/{name}"), exist_ok=True)
+            with open(f"{self.dir}/{name}", "wb") as f:
+                f.write(b"x" * size)
+
+    def delete(self, size):
+        folders = {"locations": [{"kind": "Folder", "paths": [{"path": self.dir}]}, {"kind": "Folder", "paths": [{"path": f"{self.dir}/small"}]}]}
+        with mock.patch.object(magnitude, "ensure_up"), mock.patch.object(magnitude, "call", return_value=folders), \
+                mock.patch.object(magnitude, "models", return_value=[{"id": "local:x", "name": "X", "size": size}]):
+            return magnitude.delete("local:x")
+
+    def left(self):
+        return sorted(name for _, _, names in os.walk(self.dir) for name in names)
+
+    def test_the_part_that_sees_images_goes_too(self):
+        self.assertEqual(self.delete(870), 870)
+        self.assertEqual(self.left(), ["Small.gguf"])
+
+    def test_it_stays_when_another_model_may_use_it(self):
+        with open(f"{self.dir}/Other.gguf", "wb") as f:
+            f.write(b"x" * 10)
+        self.assertEqual(self.delete(870), 800)
+        self.assertEqual(self.left(), ["Other.gguf", "Small.gguf", "mmproj-Big.gguf"])
+
+    def test_without_it(self):
+        self.assertEqual(self.delete(90), 90)
+        self.assertEqual(self.left(), ["Big-00001-of-00002.gguf", "Big-00002-of-00002.gguf", "mmproj-Big.gguf"])
+
+    def test_nothing_goes_when_unsure(self):
+        with open(f"{self.dir}/small/Twin.gguf", "wb") as f:
+            f.write(b"x" * 90)
+        for size in (90, 12345, 0):
+            with self.assertRaises(core.Problem):
+                self.delete(size)
+        self.assertEqual(len(self.left()), 5)
+
+
 class Commands(unittest.TestCase):
     def test_claude_gets_its_own_options(self):
         with mock.patch.object(control, "claude", return_value=None) as opened:

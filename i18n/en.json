@@ -48,6 +48,7 @@
   "model.starting": "Starting",
   "model.stopping": "Stopping",
   "model.delete": "Delete",
+  "model.deleting": "Deleting…",
   "model.copy": "Copy connection",
   "model.copied": "Copied",
   "model.claude": "Open Claude Code",

@@ -8,6 +8,7 @@ Rectangle {
   property var model: ({})
   property var texts: null
   property bool selected: false
+  property bool leaving: false
   readonly property bool alive: ["ready", "loading", "sleeping"].indexOf(model.state) >= 0
   signal picked()
 
@@ -51,7 +52,7 @@ Rectangle {
       Label {
         quiet: true
         anchors.verticalCenter: chip.verticalCenter
-        text: root.texts.t("list.size").arg(Commons.I18n.formatNumber(Model.gigabytes(root.model.size))) + (root.model.variant ? " · " + root.model.variant : "")
+        text: root.leaving ? root.texts.t("model.deleting") : root.texts.t("list.size").arg(Commons.I18n.formatNumber(Model.gigabytes(root.model.size))) + (root.model.variant ? " · " + root.model.variant : "")
         width: Math.min(implicitWidth, column.width - chip.width - Style.space(8))
       }
     }

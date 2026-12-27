@@ -34,6 +34,8 @@ class PanelTest(unittest.TestCase):
         cls.log = r.stdout + r.stderr
         found = re.search(r"CALLS (.*)", cls.log)
         cls.calls = json.loads(found[1]) if found else []
+        found = re.search(r"NAMES (.*)", cls.log)
+        cls.names = json.loads(found[1]) if found else []
 
     @classmethod
     def tearDownClass(cls):
@@ -44,7 +46,7 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(bad, [], self.log[-3000:])
 
     def test_every_page_was_drawn(self):
-        self.assertEqual(len([f for f in os.listdir(self.out) if f.endswith(".png")]), 16, self.log[-3000:])
+        self.assertEqual(len([f for f in os.listdir(self.out) if f.endswith(".png")]), 17, self.log[-3000:])
 
     def test_save_sends_only_what_changed_then_reloads(self):
         model = "/home/me/basalt/models/Qwen4-35B-A3B-NVFP4-IQ4_NL.basalt"
@@ -53,7 +55,10 @@ class PanelTest(unittest.TestCase):
 
     def test_opening_and_picking_changes_nothing(self):
         done = [c[0] for c in self.calls]
-        self.assertEqual((done.count("save"), done.count("set"), done.count("run"), done.count("delete")), (1, 1, 1, 0))
+        self.assertEqual((done.count("save"), done.count("set"), done.count("run"), done.count("delete")), (1, 1, 1, 2))
+
+    def test_two_deletes_in_a_row_both_run(self):
+        self.assertEqual(len({n for n in self.names if n.startswith("delete ")}), 2, self.names)
 
     def test_search_words_cannot_become_options(self):
         self.assertIn(["search", "--engine", "all", "--", "qwen <b>x</b>"], self.calls)

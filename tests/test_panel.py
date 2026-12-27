@@ -46,7 +46,7 @@ class PanelTest(unittest.TestCase):
         self.assertEqual(bad, [], self.log[-3000:])
 
     def test_every_page_was_drawn(self):
-        self.assertEqual(len([f for f in os.listdir(self.out) if f.endswith(".png")]), 17, self.log[-3000:])
+        self.assertEqual(len([f for f in os.listdir(self.out) if f.endswith(".png")]), 18, self.log[-3000:])
 
     def test_save_sends_only_what_changed_then_reloads(self):
         model = "/home/me/basalt/models/Qwen4-35B-A3B-NVFP4-IQ4_NL.basalt"
@@ -55,7 +55,11 @@ class PanelTest(unittest.TestCase):
 
     def test_opening_and_picking_changes_nothing(self):
         done = [c[0] for c in self.calls]
-        self.assertEqual((done.count("save"), done.count("set"), done.count("run"), done.count("delete")), (1, 1, 1, 2))
+        self.assertEqual((done.count("save"), done.count("set"), done.count("run"), done.count("delete")), (1, 4, 1, 2))
+
+    def test_picking_tools_for_claude(self):
+        sent = [json.loads(c[1])["claude_mcp"] for c in self.calls if c[0] == "set" and "claude_mcp" in c[1]]
+        self.assertEqual(sent, [["browser", "desktop"], ["browser"], ["browser", "desktop"]])
 
     def test_two_deletes_in_a_row_both_run(self):
         self.assertEqual(len({n for n in self.names if n.startswith("delete ")}), 2, self.names)

@@ -21,6 +21,7 @@
   "ram": { "total": 64200, "used": 40100, "free": 24100 },
   "settings": { "vram_reserve_mib": 3072, "ram_reserve_mib": 6144, "idle_minutes": 60, "auto_free": false, "autostart": false, "notify": true },
   "replies": {
+    "mcp": [{ "name": "browser", "on": false }, { "name": "desktop", "on": true }],
     "connection": { "openai": "http://127.0.0.1:10200/v1", "anthropic": "http://127.0.0.1:10200", "model": "qwen4", "key": "local", "context": 524288, "images": true },
     "test": { "speed": 55.7, "first_word": 0.7, "tokens": 300 },
     "search": { "link": false, "results": [

@@ -10,7 +10,7 @@ An [Omarchy](https://omarchy.org) bar widget to run AI models on your own PC wit
 - **Settings per model**: context size, where long chats are kept (GPU, RAM or SSD), thinking effort, images, and any other Basalt option. Basalt checks them before they're saved, so a bad one never replaces a good one. A new model starts with as much context as fits, until you pick one yourself.
 - **Keep graphics memory free**: a slider for how much the models must leave for games and other apps.
 - **Live numbers**: tokens per second in the bar while it answers, GPU and RAM use in the panel.
-- **Use it elsewhere**: copy the address, model name and key, or open Claude Code on the running model.
+- **Use it elsewhere**: copy the address, model name and key, or open Claude Code on the running model, with the MCP servers you pick.
 - **Speed test**, and notifications when a download finishes, a model is ready, one stops by itself or graphics memory runs out.
 
 | | |
@@ -64,6 +64,7 @@ local-llm claude
 
 - **The free graphics memory is set when a model loads.** A game opened later takes from it. You get a warning when it runs low, and *Make room for games by itself* in the general settings unloads the model for you, never in the middle of an answer.
 - **"Fits" is a guess for Basalt**, from the file size and the memory free right now. Before running one, the panel asks Basalt itself and tells you what's missing if it can't start. Magnitude gives its own verdict and expected speed.
+- **Claude Code asks before it acts** on a local model, except for what your own rules already allow. Its auto mode needs a check that only runs on Anthropic's servers, so it's turned off there. None of your MCP servers are loaded until you pick them in the general settings, and the thinking effort is the one set in the panel.
 - **Deleting can't be undone**, only downloaded again. A model Magnitude found in another program's folder isn't deleted.
 - **Live speed is only for Basalt.** Magnitude doesn't share it, so the panel shows its last answer's.
 - **Chats kept on the SSD** work with Qwen4 and Qwen3.8 Flash-Next. Other models don't show that option.

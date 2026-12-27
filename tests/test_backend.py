@@ -364,6 +364,37 @@ class Commands(unittest.TestCase):
             cli.main(["claude", "-p", "say hi", "--model", "x"])
         opened.assert_called_once_with(["-p", "say hi", "--model", "x"])
 
+    def opened(self, *args, picked=()):
+        home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, home)
+        with open(f"{home}/.claude.json", "w") as f:
+            json.dump({"mcpServers": {"desktop": {"command": "x", "env": {"KEY": "secret"}}, "other": {"url": "https://x.invalid"}, "<b>": {}}}, f)
+        where = {"openai": "http://x/v1", "anthropic": "http://x", "model": "m", "key": "local", "context": 4096, "images": False}
+        with mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": home}), mock.patch.object(control, "STATE_DIR", home), \
+                mock.patch.object(control, "connection", return_value=where), mock.patch.object(control, "load_config", return_value={"claude_mcp": list(picked)}), \
+                mock.patch.object(control.os, "execvpe") as run:
+            names = [s["name"] for s in control.mcp()]
+            control.claude(list(args))
+        _, argv, env = run.call_args[0]
+        path = argv[argv.index("--mcp-config") + 1]
+        with open(path) as f:
+            return argv, env, list(json.load(f)["mcpServers"]), names, os.stat(path).st_mode & 0o777
+
+    def test_claude_on_a_local_model(self):
+        argv, env, servers, names, mode = self.opened("-p", "hi", picked=["desktop", "gone"])
+        self.assertEqual((names, servers, mode), (["desktop", "other"], ["desktop"], 0o600))
+        self.assertNotIn("secret", " ".join(argv))
+        self.assertEqual(argv[-2:], ["-p", "hi"])
+        self.assertIn("disableAutoMode", " ".join(argv))
+        self.assertEqual((env["CLAUDE_CODE_EFFORT_LEVEL"], env["ENABLE_TOOL_SEARCH"]), ("auto", "false"))
+
+    def test_no_tools_until_picked_and_effort_can_be_given(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("CLAUDE_CODE_EFFORT_LEVEL", None)
+            _, env, servers, _, _ = self.opened("--effort", "low")
+        self.assertEqual(servers, [])
+        self.assertNotIn("CLAUDE_CODE_EFFORT_LEVEL", env)
+
 
 class Notifications(unittest.TestCase):
     def test_names_from_strangers(self):

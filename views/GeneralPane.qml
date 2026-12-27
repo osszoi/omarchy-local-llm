@@ -10,6 +10,7 @@ Column {
   property var texts: null
   readonly property var shared: svc ? svc.shared : ({})
   property real ramDraft: -1
+  property var servers: []
   readonly property real ram: ramDraft >= 0 ? ramDraft : shared.ram_reserve_mib || 6144
 
   signal logAsked()
@@ -20,6 +21,12 @@ Column {
     svc.act("set-" + key, ["set", JSON.stringify(change)])
   }
   onSharedChanged: if (ramDraft === shared.ram_reserve_mib) ramDraft = -1
+
+  onVisibleChanged: if (visible && svc) svc.act("mcp", ["mcp"], function (r) { root.servers = r })
+  function flip(name) {
+    servers = servers.map(s => s.name === name ? { name: name, on: !s.on } : s)
+    set("claude_mcp", servers.filter(s => s.on).map(s => s.name))
+  }
 
   spacing: Style.space(18)
 
@@ -74,6 +81,29 @@ Column {
       title: root.texts.t("general." + modelData[1])
       help: root.texts.t("general." + modelData[1] + "Help")
       ToggleSwitch { checked: !!root.shared[flag.modelData[0]]; onToggled: root.set(flag.modelData[0], !root.shared[flag.modelData[0]]) }
+    }
+  }
+  Setting {
+    id: tools
+    visible: root.servers.length > 0
+    width: parent.width
+    under: true
+    title: root.texts.t("general.mcp")
+    help: root.texts.t("general.mcpHelp")
+    Flow {
+      width: tools.width
+      spacing: Style.space(8)
+      Repeater {
+        model: root.servers
+        Button {
+          required property var modelData
+          bordered: true
+          text: modelData.name
+          selected: modelData.on
+          enabled: !root.svc.doing["set-claude_mcp"]
+          onClicked: root.flip(modelData.name)
+        }
+      }
     }
   }
   Setting {

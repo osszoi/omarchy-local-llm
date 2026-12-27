@@ -1,6 +1,7 @@
 import contextlib
 import json
 import os
+import re
 import subprocess
 import time
 import urllib.error
@@ -102,6 +103,8 @@ def save_shared(changes):
             clean[key] = max(low, min(high, int(value)))
         elif key in ("auto_free", "autostart", "notify"):
             clean[key] = bool(value)
+        elif key == "claude_mcp" and isinstance(value, list):
+            clean[key] = [name for name in own_servers() if name in value]
         else:
             raise Problem(f"No setting called {key}")
     save_config(clean)
@@ -172,15 +175,43 @@ def speed_test():
     return {"speed": round(speed, 1), "first_word": round(first_at - began, 1), "tokens": tokens}
 
 
+def own_servers():
+    """the mcp servers the person set up in claude code for every folder"""
+    known = (read_json(os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or HOME, ".claude.json"), {}) or {}).get("mcpServers") or {}
+    return {name: known[name] for name in sorted(known) if re.fullmatch(r"[\w .:-]{1,64}", name)}
+
+
+def mcp():
+    on = load_config()["claude_mcp"]
+    return [{"name": name, "on": name in on} for name in own_servers()]
+
+
+def picked_servers():
+    on = load_config()["claude_mcp"]
+    # a file and not an option, they may carry keys and anyone can read a command line
+    path = os.path.join(STATE_DIR, "claude-mcp.json")
+    if not os.path.exists(path):
+        os.makedirs(STATE_DIR, exist_ok=True)
+        os.close(os.open(path, os.O_CREAT | os.O_WRONLY, 0o600))
+    write_json(path, {"mcpServers": {name: server for name, server in own_servers().items() if name in on}})
+    return path
+
+
 def claude(args):
     c = connection()
     names = ["ANTHROPIC_MODEL"] + [f"ANTHROPIC_DEFAULT_{size}_MODEL" for size in ("OPUS", "SONNET", "HAIKU")]
     env = {**os.environ, "ANTHROPIC_BASE_URL": c["anthropic"], "ANTHROPIC_AUTH_TOKEN": "local",
            **{n: c["model"] for n in names}, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-           "CLAUDE_CODE_MAX_CONTEXT_TOKENS": str(c["context"])}
+           "CLAUDE_CODE_MAX_CONTEXT_TOKENS": str(c["context"]),
+           # tools sent later never reach the model
+           "ENABLE_TOOL_SEARCH": "false"}
     env.pop("ANTHROPIC_API_KEY", None)
+    if not any(a.split("=")[0] == "--effort" for a in args):
+        env["CLAUDE_CODE_EFFORT_LEVEL"] = "auto"
+    # auto mode asks anthropic's servers if an action is safe, here nobody answers
+    manual = ["--permission-mode", "default", "--settings", '{"permissions":{"disableAutoMode":"disable"}}']
     try:
-        os.execvpe("claude", ["claude", "--strict-mcp-config", *args], env)
+        os.execvpe("claude", ["claude", "--mcp-config", picked_servers(), "--strict-mcp-config", *manual, *args], env)
     except FileNotFoundError:
         raise Problem("Claude Code is not installed")
 

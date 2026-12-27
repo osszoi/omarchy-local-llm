@@ -30,6 +30,7 @@ DEFAULTS = {
     "autostart": False,
     "notify": True,
     "last": None,
+    "claude_mcp": [],
 }
 
 

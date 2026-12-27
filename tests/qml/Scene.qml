@@ -85,6 +85,7 @@ ShellRoot {
       ["versions", function () { win.finder().open("someone/Some-Model") }],
       ["download", function () { win.finder().download() }],
       ["general", function () { panel.page = "general" }],
+      ["tools", function () { var g = win.kind(stage, i => i.flip !== undefined, [])[0]; g.flip("browser"); g.flip("desktop"); g.flip("desktop") }],
       ["failed", function () { svc.running = null; svc.failed = { id: svc.models[0].id, name: "x", error: "not enough graphics memory: needs 5200 MiB, 310 MiB free" }; panel.pick(svc.models[0].id); svc.problem("Not enough memory to start it: 5 GB of RAM are free and 6 GB are kept for other programs. Close something first.") }],
       ["loading", function () { panel.problem = ""; svc.failed = null; svc.running = scene.data_.loading }],
       ["empty", function () { svc.running = null; svc.models = []; svc.downloads = [] }],

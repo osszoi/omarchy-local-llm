@@ -138,6 +138,8 @@
   "general.autostartHelp": "Loads the last model you used when you log in",
   "general.notify": "Notifications",
   "general.notifyHelp": "Download finished, model ready, model stopped, memory almost full",
+  "general.mcp": "Tools for Claude Code",
+  "general.mcpHelp": "Your MCP servers it can use with a local model. Each one makes its first answer slower.",
   "general.hub": "Hugging Face account",
   "general.hubIn": "Signed in",
   "general.hubOut": "Only needed for some models",

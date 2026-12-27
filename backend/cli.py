@@ -111,6 +111,8 @@ def parser():
             show=lambda r: print(f"{r['speed']} tokens/s, first word after {r['first_word']} s"))
     command("claude", "open Claude Code on the running model, with any of its options", lambda a: control.claude(a.extra))
     command("open-claude", "the same, in a new terminal", lambda a: control.open_claude())
+    command("mcp", "your MCP servers, and which ones Claude Code gets here", lambda a: control.mcp(),
+            show=lambda r: print("\n".join(f"{'on ' if s['on'] else 'off'} {s['name']}" for s in r) or "None set up in Claude Code"))
     command("log", "what the engine said", lambda a: {"text": control.log()}, show=lambda r: print(r["text"]))
     command("login", "save a Hugging Face token", lambda a: control.login(getpass.getpass("Token from huggingface.co/settings/tokens: ").strip()))
     c = command("setup", "find the engines", setup, show=show_setup)
